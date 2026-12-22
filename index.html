@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CableFree: put your screen on the TV without HDMI</title>
+<meta name="description" content="Show a laptop or phone on a TV, monitor or another laptop over Wi-Fi. No cable, no account.">
+<meta name="theme-color" content="#1c31d4">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script>
+// A TV that opens the main address goes straight to the screen page.
+if (!location.hash && /SMART-TV|SmartTV|Tizen.*TV|Web0S|NetCast|BRAVIA|GoogleTV|Android ?TV|\bAFT[A-Z]|HbbTV|Viera|VIDAA|CrKey/i.test(navigator.userAgent)) location.replace('tv/');
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><img src="icons/logo.svg" alt="" width="34" height="34">CableFree</a>
+  <button id="install" class="quiet" hidden>Install</button>
+  <a class="quiet" href="tv/">Use this device as the screen</a>
+</header>
+
+<main>
+  <h1>Put your laptop or phone on the TV. Leave the HDMI cable in the drawer.</h1>
+
+  <section class="tool" aria-labelledby="t-code">
+    <div id="step-code">
+      <h2 id="t-code">Connect with a code</h2>
+      <p>On the TV, monitor or second laptop, open <b id="tvurl"></b> in its browser. Six coloured bars appear with a code. Type it here.</p>
+      <form id="codeform" autocomplete="off">
+        <label class="code" for="code"><span class="sr">Code shown on the screen</span>
+          <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <input id="code" maxlength="6" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+        </label>
+        <button class="go" id="connect">Connect</button>
+      </form>
+      <button id="last" class="quiet" hidden></button>
+    </div>
+
+    <div id="step-share" hidden>
+      <h2 id="connected">Connected</h2>
+      <div class="sources">
+        <button class="go" id="s-screen">Share this screen</button>
+        <button class="alt" id="s-files">Show photos or a video</button>
+        <button class="alt" id="s-camera">Show the camera</button>
+        <input type="file" id="file" accept="image/*,video/*" multiple hidden>
+      </div>
+      <p id="phone-note" class="note" hidden>A phone's browser isn't allowed to capture the phone's screen. To mirror the whole phone, use <a href="#untouched">your phone's own mirroring</a>.</p>
+      <div id="live" hidden>
+        <video id="preview" muted playsinline></video>
+        <img id="photo" alt="Photo now on the TV" hidden>
+        <div class="row" id="photonav" hidden><button class="alt" id="prev">Previous</button><span id="count"></span><button class="alt" id="next">Next</button></div>
+        <fieldset class="mode"><legend>Picture</legend>
+          <label><input type="radio" name="mode" value="detail" checked>Sharp text</label>
+          <label><input type="radio" name="mode" value="motion">Smooth video</label>
+        </fieldset>
+        <button class="stop" id="stop">Stop sharing</button>
+      </div>
+      <button class="quiet" id="leave">Disconnect</button>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+
+  <section id="untouched" class="guide">
+    <h2>Mirror without touching the TV</h2>
+    <p>Many TVs already listen for a wireless screen. If yours does, everything happens on your laptop or phone.</p>
+    <div class="pick">
+      <fieldset><legend>I'm sharing from</legend><div id="from"></div></fieldset>
+      <fieldset><legend>The screen is</legend><div id="to"></div></fieldset>
+    </div>
+    <div id="answer" aria-live="polite"></div>
+  </section>
+
+  <section class="facts">
+    <h2>Good to know</h2>
+    <dl>
+      <dt>A monitor that is only switched on</dt><dd>It has no Wi-Fi inside, so no app or website can reach it. It needs a small receiver plugged in once, or an old laptop left attached to it.</dd>
+      <dt>What travels where</dt><dd>The picture goes from your device to the TV, encrypted, and is never stored. A free PeerJS server introduces the two devices, so both need internet when they connect. If they can't reach each other directly, a relay passes the encrypted picture along.</dd>
+      <dt>Best picture</dt><dd>Put both devices on the same Wi-Fi, 5 GHz if you have it. Expect a short delay, so fast games still suit a cable.</dd>
+      <dt>Black picture from Netflix, Prime and similar</dt><dd>Those services block screen capture. Use the Cast or AirPlay button inside their own app.</dd>
+    </dl>
+  </section>
+</main>
+<footer>Made by <a href="https://github.com/bibek-cse">bibek-cse</a></footer>
+<script src="vendor/peerjs.js"></script>
+<script src="guide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

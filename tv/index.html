@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CableFree screen</title>
+<link rel="icon" href="../icons/logo.svg" type="image/svg+xml">
+<style>
+/* Kept to older CSS on purpose: TV browsers are often years behind. */
+@font-face{font-family:Bricolage;src:url(../fonts/bricolage-grotesque-latin-800-normal.woff2);font-weight:800}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:800 3vmin/1.35 Bricolage,Arial,sans-serif}
+#idle{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;background:#1c31d4}
+#bars{flex:1;display:flex;min-height:0}
+#bars i{flex:1;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15vw;line-height:1;color:#10163a}
+#bars i:nth-child(1){background:#f4c52e}#bars i:nth-child(2){background:#45c7d6}#bars i:nth-child(3){background:#4bbd62}
+#bars i:nth-child(4){background:#e07fcb}#bars i:nth-child(5){background:#f0695c}#bars i:nth-child(6){background:#8fa2ff}
+#foot{display:flex;align-items:center;padding:4vmin 6vmin}
+#qr{flex:none;width:24vmin;height:24vmin;background:#fff;padding:1.4vmin;margin-right:5vmin}
+#qr svg{display:block;width:100%;height:100%}
+#msg{font-size:4.4vmin;line-height:1.25;margin:0;max-width:26em}
+#sub{margin:1.4vmin 0 0;font-size:2.9vmin}
+video,#pic{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+#hint{position:absolute;bottom:6vmin;left:0;right:0;text-align:center;display:none}
+#hint span{display:inline-block;background:#10163a;padding:1.6vmin 3vmin}
+.media #idle{display:none}
+.media{cursor:none}
+</style>
+</head>
+<body>
+<div id="idle">
+  <div id="bars" role="img"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="foot"><div id="qr"></div><div><p id="msg" role="status">Getting a code…</p><p id="sub"></p></div></div>
+</div>
+<img id="pic" alt="">
+<video id="v" autoplay playsinline></video>
+<div id="hint"><span>Press OK or click for sound and full screen</span></div>
+<script src="../vendor/peerjs.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script>
+(function () {
+  var ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', $ = function (i) { return document.getElementById(i); };
+  var v = $('v'), pic = $('pic'), url, call, viewer, tries = 0, peer, touched = false;
+  var given = (location.hash || '').slice(1).toUpperCase(), cast = /[?&]cast/.test(location.search);
+  var here = location.host + location.pathname.replace(/tv\/(index\.html)?$/, '');
+  function get() { try { return localStorage.getItem('cf-code'); } catch (e) { return null; } }
+  function put(c) { try { localStorage.setItem('cf-code', c); } catch (e) {} }
+  function fresh() { var a = new Uint32Array(6), s = ''; crypto.getRandomValues(a); for (var i = 0; i < 6; i++) s += ABC[a[i] % ABC.length]; return s; }
+  var code = /^[0-9A-Z]{6}$/.test(given) ? given : get() || fresh();
+  if (!window.RTCPeerConnection) {
+    $('msg').textContent = 'This TV\'s browser is too old to receive a screen.';
+    $('sub').textContent = 'Open ' + here.replace(/\/$/, '') + ' on your laptop or phone to see other ways to connect.'; return;
+  }
+  function idle() {
+    document.body.className = ''; v.style.display = pic.style.display = $('hint').style.display = 'none';
+    v.srcObject = null; v.removeAttribute('src'); v.load();
+    if (url) { URL.revokeObjectURL(url); url = null; }
+    $('msg').textContent = viewer ? 'Connected. Now choose what to show.' : 'On your laptop or phone, open ' + here.replace(/\/$/, '') + ' and enter this code.';
+    $('sub').textContent = viewer ? '' : 'On a phone, scanning the square is quicker.';
+  }
+  function draw() {
+    var c = $('bars').children; for (var i = 0; i < 6; i++) c[i].textContent = code.charAt(i);
+    $('bars').setAttribute('aria-label', 'Code ' + code.split('').join(' '));
+    var q = qrcode(0, 'M'); q.addData(location.protocol + '//' + here + '#' + code); q.make();
+    $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    idle();
+  }
+  function media(el) {
+    document.body.className = 'media'; v.style.display = el === v ? 'block' : 'none'; pic.style.display = el === pic ? 'block' : 'none';
+    var need = !cast && !touched; $('hint').style.display = need ? 'block' : 'none';
+    if (need) setTimeout(function () { if (!v.muted) $('hint').style.display = 'none'; }, 9000);
+  }
+  function play() {
+    v.muted = false; var p = v.play();
+    if (p && p.catch) p.catch(function () { v.muted = true; $('hint').style.display = 'block'; var q = v.play(); if (q && q.catch) q.catch(function () {}); });
+  }
+  function touch() {
+    touched = true; $('hint').style.display = 'none'; v.muted = false;
+    if (document.body.className) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    var d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (f && !document.fullscreenElement && !document.webkitFullscreenElement) { try { var r = f.call(d); if (r && r.catch) r.catch(function () {}); } catch (e) {} }
+    awake();
+  }
+  function awake() { try { navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
+  document.addEventListener('click', touch);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ' || e.keyCode === 13) touch(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) awake(); });
+
+  function stereo(s) { return s.replace(/(a=fmtp:\d+ [^\r\n]*useinbandfec=1)/g, '$1;stereo=1;maxaveragebitrate=192000'); }
+  function onCall(c) {
+    if (!viewer || c.peer !== viewer.peer) { c.close(); return; }
+    var pc, lost; call = c; c.answer(undefined, { sdpTransform: stereo }); pc = c.peerConnection;
+    c.on('stream', function (s) { if (c !== call || v.srcObject === s) return; v.removeAttribute('src'); v.srcObject = s; media(v); play(); awake(); });
+    function gone() { if (c === call) { call = null; idle(); } }
+    c.on('close', gone);
+    pc.addEventListener('iceconnectionstatechange', function () {
+      clearTimeout(lost); var st = pc.iceConnectionState;
+      if (st === 'failed' || st === 'closed') gone(); else if (st === 'disconnected') lost = setTimeout(gone, 8000);
+    });
+  }
+  function onData(c, d) {
+    if (c !== viewer || !d) return;
+    if (d.t === 'clear') { if (!call) idle(); return; }
+    if (d.t !== 'photo' && d.t !== 'video') return;
+    if (call) { var old = call; call = null; old.close(); }
+    v.srcObject = null; v.pause();
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(new Blob([d.data], { type: d.t === 'photo' ? 'image/jpeg' : /^video\//.test(d.mime) ? d.mime : 'video/mp4' }));
+    if (d.t === 'photo') { pic.src = url; media(pic); } else { v.src = url; media(v); play(); }
+    awake();
+  }
+  function start() {
+    draw(); var p = peer = new Peer('cablefree-' + code), opened = false;
+    p.on('open', function () { opened = true; tries = 0; if (!cast) put(code); if (!document.body.className) idle(); });
+    p.on('connection', function (c) {
+      c.on('open', function () { var old = viewer; viewer = c; if (old) old.close(); if (!call) idle(); });
+      c.on('data', function (d) { onData(c, d); });
+      c.on('close', function () { if (viewer === c) { viewer = null; if (!call) idle(); } });
+      if (c.peerConnection) c.peerConnection.addEventListener('iceconnectionstatechange', function () { if (this.iceConnectionState === 'failed') c.close(); });
+    });
+    p.on('call', onCall);
+    p.on('disconnected', function () { setTimeout(function () { if (!p.destroyed && p.disconnected && opened) p.reconnect(); }, 3000); });
+    p.on('error', function (e) {
+      if (e.type === 'unavailable-id') { p.destroy(); if (++tries > 3 && !cast) { code = fresh(); tries = 0; } setTimeout(start, 2000); }
+      else if (/network|server-error|socket/.test(e.type) && !call && !viewer) {
+        $('msg').textContent = 'No internet connection. Trying again…'; $('sub').textContent = '';
+        if (!opened) { p.destroy(); setTimeout(start, 5000); }
+      }
+    });
+  }
+  window.addEventListener('pagehide', function () { if (peer) peer.destroy(); });
+  start();
+})();
+</script>
+</body>
+</html>
